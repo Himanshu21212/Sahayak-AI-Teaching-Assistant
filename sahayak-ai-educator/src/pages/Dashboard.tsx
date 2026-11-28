@@ -1,4 +1,6 @@
 // src/pages/Dashboard.tsx
+import MaterialLibrary from '@/components/MaterialLibrary';
+import { BookOpen, MapPin, FileQuestion, Library } from 'lucide-react';
 import WaveLab from '@/components/WaveLab';
 import { useState } from 'react';
 import Navbar from '@/components/Navbar';
@@ -121,7 +123,7 @@ const Dashboard = () => {
           </div>
 
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 h-auto p-1">
+            <TabsList className="grid w-full grid-cols-2 sm:grid-cols-5 h-auto p-1">
               <TabsTrigger value="lesson" className="flex items-center gap-2 py-3">
                 <BookOpen className="h-4 w-4" />
                 <span className="hidden sm:inline">Lesson Plan</span>
@@ -140,6 +142,10 @@ const Dashboard = () => {
                 <span className="sm:hidden">Quiz</span>
               </TabsTrigger>
               <TabsTrigger value="animation">Science Lab</TabsTrigger>
+              <TabsTrigger value="library" className="flex items-center gap-2 py-3">
+  <Library className="h-4 w-4" />
+  My Library
+</TabsTrigger>
             </TabsList>
 
             <div className="mt-8">
@@ -157,6 +163,9 @@ const Dashboard = () => {
             </div>
             <TabsContent value="animation">
   <WaveLab />
+</TabsContent>
+            <TabsContent value="library">
+  <MaterialLibrary />
 </TabsContent>
           </Tabs>
         </div>
