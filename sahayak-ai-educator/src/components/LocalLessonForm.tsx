@@ -1,85 +1,102 @@
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { MapPin } from 'lucide-react';
-import { api } from '@/services/api';
-import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { api, type Material } from '@/services/api';
+import GenerationSettings, { defaults } from './GenerationSettings';
 import Loader from './Loader';
 import ResultCard from './ResultCard';
 
-const LocalLessonForm = () => {
-  const [topic, setTopic] = useState('');
-  const [location, setLocation] = useState('');
+export default function LocalLessonForm() {
+  const [settings, setSettings] = useState({ ...defaults });
+  const [result, setResult] = useState<Material | null>(null);
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<any>(null);
+  const [error, setError] = useState('');
 
-  const handleGenerate = async () => {
-    if (!topic || !location) {
-      toast.error('Please fill all fields');
+  const generate = async () => {
+    if (!settings.topic.trim() || !settings.location?.trim()) {
+      setError('Please enter a topic and location.');
+      return;
+    }
+
+    if (
+      !Number.isInteger(settings.duration) ||
+      settings.duration < 10 ||
+      settings.duration > 120
+    ) {
+      setError('Duration must be a whole number between 10 and 120 minutes.');
       return;
     }
 
     setLoading(true);
+    setError('');
+    setResult(null);
+
     try {
-      const data = await api.generateLocalLesson({ topic, location });
-      setResult(data);
-      toast.success('Local lesson generated successfully!');
-    } catch (error) {
-      toast.error('Failed to generate local lesson');
-      console.error(error);
+      setResult(await api.generateLocalLesson(settings));
+    } catch (err) {
+      setError(err instanceof Error
+        ? err.message
+        : 'Something went wrong. Please retry.');
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleClear = () => {
-    setResult(null);
-    setTopic('');
-    setLocation('');
   };
 
   return (
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <MapPin className="h-5 w-5 text-primary" />
-            Generate Local Lesson
-          </CardTitle>
+          <CardTitle>Generate Local Lesson</CardTitle>
         </CardHeader>
+
         <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="local-topic">Topic</Label>
-            <Input
-              id="local-topic"
-              placeholder="e.g., Fractions, Water Cycle"
-              value={topic}
-              onChange={(e) => setTopic(e.target.value)}
-            />
-          </div>
+          <GenerationSettings
+            value={settings}
+            onChange={setSettings}
+            localized={true}
+            quiz={false}
+          />
 
-          <div className="space-y-2">
-            <Label htmlFor="location">Location</Label>
-            <Input
-              id="location"
-              placeholder="e.g., Banaras, Mumbai"
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-            />
-          </div>
-
-          <Button onClick={handleGenerate} className="w-full" disabled={loading}>
-            {loading ? 'Generating...' : 'Generate Local Lesson'}
+          <Button
+            onClick={generate}
+            className="w-full"
+            disabled={loading}
+          >
+            {loading ? 'Generating…' : 'Generate Local Lesson'}
           </Button>
         </CardContent>
       </Card>
 
-      {loading && <Loader message="Generating culturally relevant lesson..." />}
-      {result && <ResultCard data={result} onClear={handleClear} type="lesson" />}
+      {loading && (
+        <Loader message="Creating your lesson. This may take a moment…" />
+      )}
+
+      {error && (
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm"
+        >
+          <p>{error}</p>
+
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-3"
+            onClick={generate}
+            disabled={loading}
+          >
+            Retry
+          </Button>
+        </div>
+      )}
+
+      {result && (
+        <ResultCard
+          data={result}
+          type="lesson"
+          onClear={() => setResult(null)}
+        />
+      )}
     </div>
   );
-};
-
-export default LocalLessonForm;
+}
