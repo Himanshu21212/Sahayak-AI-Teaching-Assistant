@@ -1,92 +1,102 @@
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { BookOpen } from 'lucide-react';
-import { api } from '@/services/api';
-import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { api, type Material } from '@/services/api';
+import GenerationSettings, { defaults } from './GenerationSettings';
 import Loader from './Loader';
 import ResultCard from './ResultCard';
 
-const LessonForm = () => {
-  const [topic, setTopic] = useState('');
-  const [grade, setGrade] = useState('');
+export default function LessonForm() {
+  const [settings, setSettings] = useState({ ...defaults });
+  const [result, setResult] = useState<Material | null>(null);
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<any>(null);
+  const [error, setError] = useState('');
 
-  const handleGenerate = async () => {
-    if (!topic || !grade) {
-      toast.error('Please fill all fields');
+  const generate = async () => {
+    if (!settings.topic.trim()) {
+      setError('Please enter a topic.');
+      return;
+    }
+
+    if (
+      !Number.isInteger(settings.duration) ||
+      settings.duration < 10 ||
+      settings.duration > 120
+    ) {
+      setError('Duration must be a whole number between 10 and 120 minutes.');
       return;
     }
 
     setLoading(true);
+    setError('');
+    setResult(null);
+
     try {
-      const data = await api.generateLesson({ topic, grade });
-      setResult(data);
-      toast.success('Lesson plan generated successfully!');
-    } catch (error) {
-      toast.error('Failed to generate lesson');
-      console.error(error);
+      setResult(await api.generateLesson(settings));
+    } catch (err) {
+      setError(err instanceof Error
+        ? err.message
+        : 'Something went wrong. Please retry.');
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleClear = () => {
-    setResult(null);
-    setTopic('');
-    setGrade('');
   };
 
   return (
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <BookOpen className="h-5 w-5 text-primary" />
-            Generate Lesson Plan
-          </CardTitle>
+          <CardTitle>Generate Lesson Plan</CardTitle>
         </CardHeader>
+
         <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="topic">Topic</Label>
-            <Input
-              id="topic"
-              placeholder="e.g., Decimals, Photosynthesis"
-              value={topic}
-              onChange={(e) => setTopic(e.target.value)}
-            />
-          </div>
+          <GenerationSettings
+            value={settings}
+            onChange={setSettings}
+            localized={false}
+            quiz={false}
+          />
 
-          <div className="space-y-2">
-            <Label htmlFor="grade">Grade</Label>
-            <Select value={grade} onValueChange={setGrade}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select grade" />
-              </SelectTrigger>
-              <SelectContent>
-                {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((g) => (
-                  <SelectItem key={g} value={String(g)}>
-                    Grade {g}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <Button onClick={handleGenerate} className="w-full" disabled={loading}>
-            {loading ? 'Generating...' : 'Generate Lesson Plan'}
+          <Button
+            onClick={generate}
+            className="w-full"
+            disabled={loading}
+          >
+            {loading ? 'Generating…' : 'Generate Lesson Plan'}
           </Button>
         </CardContent>
       </Card>
 
-      {loading && <Loader message="Generating lesson plan..." />}
-      {result && <ResultCard data={result} onClear={handleClear} type="lesson" />}
+      {loading && (
+        <Loader message="Creating your lesson. This may take a moment…" />
+      )}
+
+      {error && (
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm"
+        >
+          <p>{error}</p>
+
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-3"
+            onClick={generate}
+            disabled={loading}
+          >
+            Retry
+          </Button>
+        </div>
+      )}
+
+      {result && (
+        <ResultCard
+          data={result}
+          type="lesson"
+          onClear={() => setResult(null)}
+        />
+      )}
     </div>
   );
-};
-
-export default LessonForm;
+}
